@@ -1,0 +1,94 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Environment variables
+.env
+.env.local
+*.env
+
+# MLflow
+mlruns/
+mlflow.db
+
+# Data
+data/raw/*
+data/processed/*
+data/external/*
+!data/.gitkeep
+
+# Models
+models/*.h5
+models/*.pkl
+models/*.joblib
+models/*.pt
+models/*.pth
+!models/.gitkeep
+
+# Logs
+logs/
+*.log
+
+# Airflow
+airflow/logs/
+airflow.db
+airflow.cfg
+
+# Kubernetes
+*.kubeconfig
+
+# Docker
+.dockerignore
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+
+# Cloud credentials
+*credentials*.json
+*.pem
+*.key
+
+# OS
+Thumbs.db
+.Spotlight-V100
+.Trashes

@@ -1,0 +1,131 @@
+name: CD - Deploy to Kubernetes
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+env:
+  PYTHON_VERSION: '3.10'
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    # Azure Container Registry
+    - name: Login to Azure Container Registry
+      if: contains(github.event.head_commit.message, '[azure]') || github.event.inputs.environment == 'prod'
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ secrets.AZURE_REGISTRY }}
+        username: ${{ secrets.AZURE_CLIENT_ID }}
+        password: ${{ secrets.AZURE_CLIENT_SECRET }}
+    
+    # AWS ECR
+    - name: Configure AWS credentials
+      if: contains(github.event.head_commit.message, '[aws]')
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+    
+    - name: Login to Amazon ECR
+      if: contains(github.event.head_commit.message, '[aws]')
+      id: login-ecr-aws
+      uses: aws-actions/amazon-ecr-login@v2
+    
+    # GCP Artifact Registry
+    - name: Authenticate to Google Cloud
+      if: contains(github.event.head_commit.message, '[gcp]')
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+    
+    - name: Set up Cloud SDK
+      if: contains(github.event.head_commit.message, '[gcp]')
+      uses: google-github-actions/setup-gcloud@v2
+    
+    - name: Configure Docker for GCP
+      if: contains(github.event.head_commit.message, '[gcp]')
+      run: |
+        gcloud auth configure-docker ${{ secrets.GCP_REGION }}-docker.pkg.dev
+    
+    # Docker metadata
+    - name: Docker metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: |
+          ${{ secrets.AZURE_REGISTRY }}/${{ env.IMAGE_NAME }}
+          ${{ steps.login-ecr-aws.outputs.registry }}/${{ env.IMAGE_NAME }}
+          ${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.IMAGE_NAME }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=sha,prefix={{branch}}-
+    
+    # Build and push
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: ./docker/Dockerfile
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+  deploy-argocd:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Update Helm values
+      run: |
+        ENVIRONMENT="${{ github.event.inputs.environment || 'dev' }}"
+        IMAGE_TAG="${{ needs.build-and-push.outputs.image-tag }}"
+        
+        # Update values file
+        sed -i "s|tag:.*|tag: ${IMAGE_TAG}|g" helm/values-${ENVIRONMENT}.yaml
+    
+    - name: Commit and push changes
+      run: |
+        git config --global user.name "GitHub Actions"
+        git config --global user.email "actions@github.com"
+        git add helm/values-*.yaml
+        git commit -m "chore: update image tag to ${{ needs.build-and-push.outputs.image-tag }}" || echo "No changes"
+        git push
+    
+    - name: Trigger ArgoCD sync
+      run: |
+        # ArgoCD will automatically detect the change and sync
+        echo "ArgoCD will auto-sync the changes"

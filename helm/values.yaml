@@ -1,0 +1,182 @@
+# Default values for ml-model chart
+# This is a YAML-formatted file.
+
+# Global configuration
+global:
+  cloudProvider: azure  # Options: azure, aws, gcp
+  environment: dev
+  
+# Replica configuration
+replicaCount: 3
+
+# Image configuration
+image:
+  repository: your-registry.azurecr.io/ml-model
+  pullPolicy: Always
+  tag: "latest"
+
+imagePullSecrets:
+  - name: registry-secret
+
+# Service account
+serviceAccount:
+  create: true
+  annotations: {}
+  name: "ml-model-sa"
+
+# Pod annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8501"
+  prometheus.io/path: "/metrics"
+
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+# Container security context
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+  annotations: {}
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: ml-model.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: ml-model-tls
+      hosts:
+        - ml-model.example.com
+
+# Resource limits and requests
+resources:
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+# Autoscaling
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      podAffinityTerm:
+        labelSelector:
+          matchExpressions:
+          - key: app
+            operator: In
+            values:
+            - ml-model
+        topologyKey: kubernetes.io/hostname
+
+# Probes
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8000
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8000
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Environment variables
+env:
+  - name: LOG_LEVEL
+    value: "INFO"
+  - name: MODEL_NAME
+    value: "my-ml-model"
+  - name: MODEL_VERSION
+    value: "latest"
+
+# External Secrets Operator
+externalSecrets:
+  enabled: true
+  backend: azure  # Options: azure, aws, gcp
+  refreshInterval: 1h
+  azure:
+    keyVaultName: "your-keyvault-name"
+    tenantId: "your-tenant-id"
+  aws:
+    region: "us-east-1"
+  gcp:
+    projectId: "your-gcp-project-id"
+
+# MLflow configuration
+mlflow:
+  enabled: true
+  trackingUri: "http://mlflow:5000"
+  experimentName: "default-experiment"
+  artifactLocation: "s3://mlflow-artifacts"
+
+# Airflow configuration  
+airflow:
+  enabled: true
+  webserverPort: 8080
+  executor: KubernetesExecutor
+
+# Monitoring
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+
+# Persistence (for data caching)
+persistence:
+  enabled: false
+  storageClass: "default"
+  size: 10Gi
+  accessMode: ReadWriteOnce
+
+# Network policies
+networkPolicy:
+  enabled: true
+  policyTypes:
+    - Ingress
+    - Egress

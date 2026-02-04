@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-model
+  labels:
+    app: ml-model
+    version: v1
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ml-model
+  template:
+    metadata:
+      labels:
+        app: ml-model
+        version: v1
+    spec:
+      serviceAccountName: ml-model-sa
+      containers:
+      - name: model-server
+        image: your-registry.azurecr.io/ml-model:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8000
+          protocol: TCP
+        - name: metrics
+          containerPort: 8501
+          protocol: TCP
+        env:
+        - name: MODEL_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: ml-config
+              key: model_name
+        - name: MODEL_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ml-config
+              key: model_version
+        envFrom:
+        - secretRef:
+            name: ml-secrets
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      imagePullSecrets:
+      - name: registry-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-model-service
+  labels:
+    app: ml-model
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  - port: 8501
+    targetPort: 8501
+    protocol: TCP
+    name: metrics
+  selector:
+    app: ml-model
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-model-sa
+  labels:
+    app: ml-model
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ml-config
+data:
+  model_name: "my-ml-model"
+  model_version: "latest"
+  log_level: "INFO"

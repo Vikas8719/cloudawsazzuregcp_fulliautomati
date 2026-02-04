@@ -1,0 +1,18 @@
+{
+  "project_name": "my-ml-project",
+  "project_slug": "{{ cookiecutter.project_name.lower().replace(' ', '-').replace('_', '-') }}",
+  "description": "MLOps project with complete CI/CD pipeline",
+  "author_name": "Your Name",
+  "author_email": "your.email@example.com",
+  "cloud_provider": ["azure", "aws", "gcp"],
+  "ml_framework": ["tensorflow", "pytorch", "sklearn", "xgboost"],
+  "python_version": "3.11",
+  "use_mlflow": "y",
+  "use_airflow": "y",
+  "use_kubernetes": "y",
+  "container_registry": "your-registry.azurecr.io",
+  "github_repo": "username/repo-name",
+  "azure_subscription_id": "your-azure-subscription-id",
+  "aws_account_id": "your-aws-account-id",
+  "gcp_project_id": "your-gcp-project-id"
+}
