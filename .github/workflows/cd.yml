@@ -1,7 +1,7 @@
 name: CD - Deploy to Kubernetes
 
 on:
-  push:
+  #push:
     branches: [ main ]
     tags:
       - 'v*'
