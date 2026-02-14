@@ -1,7 +1,7 @@
 name: CI - Build and Test
 
 on:
-  push:
+  #push:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
