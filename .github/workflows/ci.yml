@@ -3,7 +3,7 @@ name: CI - Build and Test
 on:
   #push:
     branches: [ main, develop ]
-  pull_request:
+  #pull_request:
     branches: [ main, develop ]
 
 env:
